@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: user-service
+  config:
+    import: classpath:common.yml
+
+DB_NAME: users # used by common.yml; an environment variable with this name wins
+
+server:
+  port: 8081
+
+taktpay:
+  public-paths: /actuator/**,/api/auth/**,/.well-known/jwks.json
+  jwt:
+    # Base64 PKCS#8 RSA key. When empty, a new key is made at startup, which logs everybody out.
+    private-key: ${JWT_PRIVATE_KEY:}
+    access-token-lifetime: 15m
+    refresh-token-lifetime: 7d

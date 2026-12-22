@@ -1,0 +1,45 @@
+# Prometheus shows firing alerts at http://localhost:9090/alerts. Sending them to email or Slack would
+# need one more program, Alertmanager.
+groups:
+  - name: money
+    rules:
+      - alert: LedgerDoesNotAddUp
+        expr: taktpay_ledger_drift_paise != 0 or taktpay_reconciliation_ok == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The ledger and the balances disagree. Stop payouts and investigate.
+
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: up{job="taktpay"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.service }} has been unreachable for a minute."
+
+      - alert: ManyServerErrors
+        expr: >
+          sum by (service) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+          / sum by (service) (rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 5% of requests to {{ $labels.service }} fail."
+
+      - alert: SlowRequests
+        expr: >
+          histogram_quantile(0.95,
+            sum by (service, le) (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m]))) > 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "The slowest 5% of requests to {{ $labels.service }} take over a second."
+
+      - alert: OutboxNotDraining
+        expr: taktpay_outbox_pending > 100
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} has events that are not reaching Kafka."

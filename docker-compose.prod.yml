@@ -1,0 +1,77 @@
+# Added on top of docker-compose.yml on a server:
+#   - runs the images that CI built, instead of building them
+#   - has no default passwords: Compose refuses to start when one is missing from .env
+#   - puts Caddy in front, which gets a free HTTPS certificate by itself
+services:
+  user-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/pranavaswarup/taktpay}-user-service:${TAG:?}
+    build: !reset null
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?}
+
+  wallet-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/pranavaswarup/taktpay}-wallet-service:${TAG:?}
+    build: !reset null
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?}
+
+  payment-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/pranavaswarup/taktpay}-payment-service:${TAG:?}
+    build: !reset null
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      BANK_WEBHOOK_SECRET: ${BANK_WEBHOOK_SECRET:?}
+
+  fraud-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/pranavaswarup/taktpay}-fraud-service:${TAG:?}
+    build: !reset null
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?}
+
+  notification-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/pranavaswarup/taktpay}-notification-service:${TAG:?}
+    build: !reset null
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?}
+
+  assistant-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/pranavaswarup/taktpay}-assistant-service:${TAG:?}
+    build: !reset null
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?}
+
+  gateway:
+    image: ${IMAGE_PREFIX:-ghcr.io/pranavaswarup/taktpay}-gateway:${TAG:?}
+    build: !reset null
+    ports: !override ["127.0.0.1:8080:8080"]
+
+  mock-bank:
+    image: ${IMAGE_PREFIX:-ghcr.io/pranavaswarup/taktpay}-mock-bank:${TAG:?}
+    build: !reset null
+    environment:
+      BANK_WEBHOOK_SECRET: ${BANK_WEBHOOK_SECRET:?}
+
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      gateway: { condition: service_healthy }
+
+volumes:
+  caddy-data:

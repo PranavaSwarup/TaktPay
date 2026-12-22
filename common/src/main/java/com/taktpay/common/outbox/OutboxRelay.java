@@ -1,5 +1,7 @@
 package com.taktpay.common.outbox;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,10 +26,13 @@ public class OutboxRelay {
     private final KafkaTemplate<String, String> kafka;
     private final TraceContext traceContext;
 
-    OutboxRelay(OutboxRepository repository, KafkaTemplate<String, String> kafka, TraceContext traceContext) {
+    OutboxRelay(OutboxRepository repository, KafkaTemplate<String, String> kafka, TraceContext traceContext,
+                MeterRegistry metrics) {
         this.repository = repository;
         this.kafka = kafka;
         this.traceContext = traceContext;
+        // A growing backlog means Kafka is down or we can't keep up. Prometheus alerts on it.
+        Gauge.builder("taktpay.outbox.pending", repository, OutboxRepository::countBySentAtIsNull).register(metrics);
     }
 
     @Scheduled(fixedDelayString = "${taktpay.outbox.delay-ms:200}")

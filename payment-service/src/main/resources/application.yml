@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: payment-service
+  config:
+    import: classpath:common.yml
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 5s
+  task:
+    execution:
+      propagate-context: true # keeps the trace id when work moves to a background thread
+    scheduling:
+      pool:
+        size: 3 # so a slow recovery run never delays the outbox relay
+
+server:
+  port: 8083
+
+taktpay:
+  public-paths: /actuator/**, /api/webhooks/bank # the webhook is protected by its signature, not a JWT
+  bank:
+    url: ${BANK_URL:http://localhost:8090}
+    webhook-url: ${BANK_WEBHOOK_URL:http://localhost:8083/api/webhooks/bank}
+    webhook-secret: ${BANK_WEBHOOK_SECRET:local-dev-secret}
+  recovery:
+    stuck-after: 30s
+    check-every: 10s
+
+# common.yml reads this. An environment variable with the same name wins.
+DB_NAME: payments

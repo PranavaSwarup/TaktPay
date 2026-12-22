@@ -25,6 +25,9 @@ spring:
       observation-enabled: true
     template:
       observation-enabled: true
+  task:
+    scheduling:
+      pool.size: 3 # so that one slow job can't delay the outbox relay
   security:
     oauth2:
       resourceserver:

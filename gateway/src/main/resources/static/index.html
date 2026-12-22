@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaktPay</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <strong class="logo">TaktPay</strong>
+    <div id="who" hidden>
+      <span id="ledger-badge" class="badge" title="Does every rupee in the ledger add up?">Ledger: checking</span>
+      <span id="my-handle"></span>
+      <button id="logout" class="quiet">Log out</button>
+    </div>
+  </header>
+
+  <main id="login-page" class="narrow" hidden>
+    <section class="card">
+      <h1 id="auth-title">Log in</h1>
+      <form id="auth-form">
+        <label>Handle <input name="handle" required pattern="[a-z0-9_]{3,20}" autocomplete="username"
+          title="3 to 20 lowercase letters, digits or underscores"></label>
+        <label id="full-name-field" hidden>Full name <input name="fullName" maxlength="80" autocomplete="name"></label>
+        <label>Password <input name="password" type="password" required minlength="8" maxlength="72"
+          autocomplete="current-password"></label>
+        <button id="auth-submit">Log in</button>
+        <p class="message" role="alert"></p>
+      </form>
+      <button id="auth-switch" class="link">New here? Create an account</button>
+    </section>
+  </main>
+
+  <main id="wallet-page" class="grid" hidden>
+    <section class="card balance">
+      <h2>Balance</h2>
+      <p id="balance">…</p>
+    </section>
+
+    <section class="card">
+      <h2>Send money</h2>
+      <form id="send-form">
+        <label>To (handle) <input name="toHandle" required pattern="[a-z0-9_]{3,20}" autocapitalize="none"></label>
+        <label>Amount (₹) <input name="amount" required inputmode="decimal" placeholder="250.00"></label>
+        <label>Note <input name="note" maxlength="140"></label>
+        <button>Send</button>
+        <p class="message" role="alert"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Bank</h2>
+      <form id="topup-form" class="inline">
+        <label>Add money (₹) <input name="amount" required inputmode="decimal" placeholder="1000"></label>
+        <button>Add</button>
+        <p class="message" role="alert"></p>
+      </form>
+      <form id="withdraw-form" class="inline">
+        <label>Withdraw (₹) <input name="amount" required inputmode="decimal" placeholder="500"></label>
+        <button>Withdraw</button>
+        <p class="message" role="alert"></p>
+      </form>
+      <p class="hint">Demo tip: the test bank refuses amounts ending in .99</p>
+    </section>
+
+    <section class="card wide">
+      <h2>In progress</h2>
+      <ul id="progress" class="list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Transfers</h2>
+      <ul id="transfers" class="list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Ledger entries</h2>
+      <ul id="entries" class="list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Notifications</h2>
+      <ul id="notifications" class="list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Ask about your spending</h2>
+      <div id="chat" aria-live="polite"></div>
+      <form id="chat-form" class="inline">
+        <label>Question <input name="message" required maxlength="500" placeholder="How much did I spend this week?"></label>
+        <button>Ask</button>
+        <p class="message" role="alert"></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

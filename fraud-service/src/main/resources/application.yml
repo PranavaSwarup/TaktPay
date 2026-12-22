@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: fraud-service
+  config:
+    import: classpath:common.yml
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+
+server:
+  port: ${SERVER_PORT:8084}
+
+DB_NAME: fraud # an environment variable called DB_NAME wins over this

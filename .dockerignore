@@ -1,0 +1,3 @@
+# Send Docker only the jars, not the whole repository.
+*
+!*/target/app.jar

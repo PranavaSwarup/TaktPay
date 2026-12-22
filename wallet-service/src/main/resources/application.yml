@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: wallet-service
+  config:
+    import: classpath:common.yml
+
+DB_NAME: wallet
+
+server:
+  port: 8082
+
+taktpay:
+  # Transfers of this much or more wait for a fraud check. Smaller ones complete at once.
+  review-threshold-paise: ${REVIEW_THRESHOLD_PAISE:1000000}
+  # If fraud-service hasn't answered after this long, the money goes back to the sender.
+  review-timeout: PT10M
+  reconciliation-interval-ms: 30000

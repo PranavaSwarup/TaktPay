@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000 # milliseconds
+            response-timeout: 10s
+          default-filters: # applied to every route
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@rateLimitKey}"
+                redis-rate-limiter.replenishRate: ${RATE_LIMIT_PER_SECOND:20}
+                redis-rate-limiter.burstCapacity: ${RATE_LIMIT_BURST:40}
+          routes:
+            - id: user-service
+              uri: ${USER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/auth/**,/api/users/**
+            - id: wallet-service
+              uri: ${WALLET_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/wallet/**,/api/transfers/**
+            - id: payment-service
+              uri: ${PAYMENT_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/topups/**,/api/withdrawals/**,/api/webhooks/**
+            - id: notification-service
+              uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/notifications/**
+            - id: assistant-service
+              uri: ${ASSISTANT_SERVICE_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/assistant/**
+              metadata:
+                response-timeout: 60000 # milliseconds; an AI answer can be slow
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: ${TRACE_SAMPLING:1.0}
+    export:
+      zipkin:
+        endpoint: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}

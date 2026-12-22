@@ -1,0 +1,5 @@
+{$SITE_ADDRESS} {
+	# Metrics and health details are for us, not for the internet.
+	respond /actuator/* 404
+	reverse_proxy gateway:8080
+}

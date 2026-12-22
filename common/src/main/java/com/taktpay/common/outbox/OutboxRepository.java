@@ -10,6 +10,8 @@ interface OutboxRepository extends JpaRepository<OutboxMessage, Long> {
 
     List<OutboxMessage> findTop200BySentAtIsNullOrderById();
 
+    long countBySentAtIsNull();
+
     /** Only one copy of a service may relay at a time, otherwise events could overtake each other. */
     @Query(value = "select pg_try_advisory_xact_lock(727001)", nativeQuery = true)
     boolean tryRelayLock();

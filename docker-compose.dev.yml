@@ -1,0 +1,9 @@
+# Opens the database, Redis and Kafka ports on your laptop, so you can run one service from IntelliJ
+# or look at the tables with psql. Use it with "make infra".
+services:
+  postgres:
+    ports: ["127.0.0.1:5432:5432"]
+  redis:
+    ports: ["127.0.0.1:6379:6379"]
+  kafka:
+    ports: ["127.0.0.1:9092:9092"]

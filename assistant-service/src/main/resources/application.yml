@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: assistant-service
+  config:
+    import: classpath:common.yml
+
+server:
+  port: ${SERVER_PORT:8086}
+
+DB_NAME: assistant # an environment variable called DB_NAME wins over this
+
+taktpay:
+  gemini:
+    api-key: ${GEMINI_API_KEY:} # empty means: answer with the rules engine
+    model: ${GEMINI_MODEL:gemini-3.8-flash}
+    base-url: https://generativelanguage.googleapis.com

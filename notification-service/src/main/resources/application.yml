@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: notification-service
+  config:
+    import: classpath:common.yml
+
+server:
+  port: ${SERVER_PORT:8085}
+
+DB_NAME: notifications # an environment variable called DB_NAME wins over this
