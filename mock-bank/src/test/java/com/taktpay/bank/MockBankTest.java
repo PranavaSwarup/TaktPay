@@ -6,7 +6,10 @@ import static org.awaitility.Awaitility.await;
 import com.sun.net.httpserver.HttpServer;
 import com.taktpay.bank.OperationController.CreateRequest;
 import java.net.InetSocketAddress;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -14,6 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import tools.jackson.databind.JsonNode;
@@ -71,6 +75,24 @@ class MockBankTest {
 
         assertThat(received.poll(10, TimeUnit.SECONDS).get("status").asString()).isEqualTo("FAILED");
         assertThat(received.poll(500, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    void remembersEverythingAfterARestart(@TempDir Path folder) throws Exception {
+        Operation open = new Operation(UUID.randomUUID(), "open", Operation.Kind.CHARGE, 5_000,
+                Operation.Status.SUCCEEDED, null);
+        service.restore(List.of(open));
+        settlements.closeDay();
+        settlements.add(open);
+        Path file = folder.resolve("bank.json");
+        new StateFile(file, json, service, settlements).save();
+
+        SettlementService newSettlements = new SettlementService();
+        OperationService newService = new OperationService(null, null, newSettlements, Duration.ZERO);
+        new StateFile(file, json, newService, newSettlements).load();
+
+        assertThat(newService.find("open")).contains(open);
+        assertThat(newSettlements.state()).isEqualTo(settlements.state());
     }
 
     @Test

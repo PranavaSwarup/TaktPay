@@ -149,6 +149,9 @@ services:
       <<: *environment
       SERVER_PORT: 8090
       BANK_WEBHOOK_SECRET: ${BANK_WEBHOOK_SECRET:-local-dev-secret}
+      BANK_STATE_FILE: /data/bank.json
+    volumes:
+      - bank-data:/data
 
   # ---------- databases and messaging ----------
   postgres:
@@ -249,6 +252,7 @@ services:
 
 volumes:
   postgres-data:
+  bank-data:
   kafka-data:
   prometheus-data:
   grafana-data:

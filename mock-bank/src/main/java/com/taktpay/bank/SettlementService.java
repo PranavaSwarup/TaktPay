@@ -2,9 +2,7 @@ package com.taktpay.bank;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -19,9 +17,14 @@ class SettlementService {
     /** @param closedAt what finished before this moment should be in this file or an earlier one */
     record Batch(String id, Instant closedAt) {}
 
+    record SettlementFile(Batch batch, String csv) {}
+
+    /** Everything this class remembers. {@link StateFile} saves it. */
+    record State(List<SettlementFile> files, List<Operation> open, List<Operation> late) {}
+
     static final String HEADER = "bank_tx_id,reference,kind,amount_paise,status";
 
-    private final Map<Batch, String> files = new LinkedHashMap<>();
+    private final List<SettlementFile> files = new ArrayList<>();
     private List<Operation> openOperations = new ArrayList<>();
     private List<Operation> lateOperations = new ArrayList<>();
 
@@ -41,7 +44,7 @@ class SettlementService {
 
         StringBuilder csv = new StringBuilder(HEADER).append('\n');
         openOperations.forEach(operation -> csv.append(toLine(operation)).append('\n'));
-        files.put(batch, csv.toString());
+        files.add(new SettlementFile(batch, csv.toString()));
 
         openOperations = lateOperations; // these missed this file, so they go into the next one
         lateOperations = new ArrayList<>();
@@ -49,14 +52,24 @@ class SettlementService {
     }
 
     synchronized List<Batch> batches() {
-        return List.copyOf(files.keySet());
+        return files.stream().map(SettlementFile::batch).toList();
     }
 
     synchronized Optional<String> file(String batchId) {
-        return files.entrySet().stream()
-                .filter(file -> file.getKey().id().equals(batchId))
-                .map(Map.Entry::getValue)
+        return files.stream()
+                .filter(file -> file.batch().id().equals(batchId))
+                .map(SettlementFile::csv)
                 .findFirst();
+    }
+
+    synchronized State state() {
+        return new State(List.copyOf(files), List.copyOf(openOperations), List.copyOf(lateOperations));
+    }
+
+    synchronized void restore(State saved) {
+        files.addAll(saved.files());
+        openOperations.addAll(saved.open());
+        lateOperations.addAll(saved.late());
     }
 
     private static String toLine(Operation operation) {

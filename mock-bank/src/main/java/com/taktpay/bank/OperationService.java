@@ -2,6 +2,7 @@ package com.taktpay.bank;
 
 import com.taktpay.bank.OperationController.CreateRequest;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,7 +12,7 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-/** Keeps operations in memory and finishes each one after a short wait. A restart forgets everything. */
+/** Keeps operations in memory and finishes each one after a short wait. */
 @Service
 class OperationService {
 
@@ -44,6 +45,16 @@ class OperationService {
 
     Optional<Operation> find(String reference) {
         return Optional.ofNullable(operations.get(reference));
+    }
+
+    /** Operations that were still PENDING are left out. After a restart our customers simply ask for them again. */
+    List<Operation> finished() {
+        return operations.values().stream()
+                .filter(operation -> operation.status() != Operation.Status.PENDING).toList();
+    }
+
+    void restore(List<Operation> saved) {
+        saved.forEach(operation -> operations.put(operation.reference(), operation));
     }
 
     private void finish(Operation operation, String webhookUrl) {

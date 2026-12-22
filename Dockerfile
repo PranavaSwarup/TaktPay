@@ -12,7 +12,8 @@ RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
 # Stage 2: the image that runs. It has a Java runtime but no compiler or build tools.
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-RUN addgroup -S taktpay && adduser -S taktpay -G taktpay
+# /data is only used by mock-bank, which keeps its memory there.
+RUN addgroup -S taktpay && adduser -S taktpay -G taktpay && mkdir /data && chown taktpay:taktpay /data
 COPY --from=layers /build/extracted/dependencies/ ./
 COPY --from=layers /build/extracted/spring-boot-loader/ ./
 COPY --from=layers /build/extracted/snapshot-dependencies/ ./

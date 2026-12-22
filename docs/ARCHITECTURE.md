@@ -183,6 +183,7 @@ mock-bank stands in for a provider such as Razorpay.
   gets a 2xx, and sometimes sends the same webhook twice, as real providers do.
 - At midnight it writes a settlement file: `GET /v1/settlements` lists them and `GET /v1/settlements/{id}` returns
   one as CSV with `bank_tx_id,reference,kind,amount_paise,status`. `POST /v1/settlements` ends the day at once.
+- It keeps its memory in a file on its own volume, so it survives a restart. `make reset` clears it too.
 - **The last two digits of an amount choose what goes wrong**, so every problem can be shown on demand:
 
 | Ends in | What happens |
