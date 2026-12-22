@@ -34,8 +34,8 @@ public class OutboxMessage {
         this.traceparent = traceparent;
     }
 
-    void markSent() {
-        this.sentAt = Instant.now();
+    Long getId() {
+        return id;
     }
 
     String getTopic() {

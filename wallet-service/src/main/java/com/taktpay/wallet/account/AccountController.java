@@ -2,7 +2,7 @@ package com.taktpay.wallet.account;
 
 import com.taktpay.common.security.CurrentUser;
 import com.taktpay.common.web.ApiException;
-import com.taktpay.wallet.ledger.LedgerEntryRepository;
+import com.taktpay.wallet.ledger.Ledger;
 import com.taktpay.wallet.ledger.LedgerEntryView;
 import java.util.List;
 import java.util.UUID;
@@ -21,11 +21,11 @@ class AccountController {
     record WalletResponse(UUID accountId, String handle, long balancePaise) {}
 
     private final AccountRepository accounts;
-    private final LedgerEntryRepository entries;
+    private final Ledger ledger;
 
-    AccountController(AccountRepository accounts, LedgerEntryRepository entries) {
+    AccountController(AccountRepository accounts, Ledger ledger) {
         this.accounts = accounts;
-        this.entries = entries;
+        this.ledger = ledger;
     }
 
     @GetMapping
@@ -37,7 +37,7 @@ class AccountController {
     @GetMapping("/entries")
     List<LedgerEntryView> myEntries(@AuthenticationPrincipal Jwt jwt,
                                     @RequestParam(defaultValue = "20") int limit) {
-        return entries.findLatest(myAccount(jwt).getId(), Math.clamp(limit, 1, 100));
+        return ledger.findLatest(myAccount(jwt).getId(), Math.clamp(limit, 1, 100));
     }
 
     private Account myAccount(Jwt jwt) {

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 /** Everything wallet-service does because another service said something. */
 @Component
-class WalletEventListener {
+public class WalletEventListener {
 
     private final Inbox inbox;
     private final Outbox outbox;
@@ -36,7 +36,7 @@ class WalletEventListener {
     }
 
     @KafkaListener(topics = {Topics.USER_EVENTS, Topics.PAYMENT_EVENTS, Topics.FRAUD_EVENTS})
-    void onMessage(String message) {
+    public void onMessage(String message) {
         inbox.handleOnce(message, this::handle);
     }
 

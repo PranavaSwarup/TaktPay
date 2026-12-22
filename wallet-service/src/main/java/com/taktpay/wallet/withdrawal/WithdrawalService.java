@@ -7,7 +7,6 @@ import com.taktpay.wallet.account.Account;
 import com.taktpay.wallet.account.AccountRepository;
 import com.taktpay.wallet.ledger.Ledger;
 import com.taktpay.wallet.ledger.LedgerKind;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -37,17 +36,15 @@ public class WithdrawalService {
     public void hold(Event.WithdrawalRequested request) {
         UUID id = request.withdrawalId();
         // Lock first and check after, so the balance can't change between the check and the movement.
-        List<Account> locked = accounts.findIdByUserId(request.userId())
-                .map(accountId -> accounts.lockAll(List.of(accountId)))
-                .orElse(List.of());
-        if (locked.isEmpty() || locked.getFirst().getBalancePaise() < request.amountPaise()) {
+        Account account = accounts.lockByUserId(request.userId()).orElse(null);
+        if (account == null || account.getBalancePaise() < request.amountPaise()) {
             // Not an exception: "no" is a normal answer, and payment-service is waiting to hear it.
             outbox.publish(Topics.WALLET_EVENTS, id, new Event.WithdrawalHoldRejected(
                     id, request.userId(), request.amountPaise(), "Not enough money in the wallet"));
             return;
         }
         holds.save(new WithdrawalHold(id, request.userId(), request.amountPaise()));
-        ledger.move(LedgerKind.WITHDRAWAL_HOLD, id, locked.getFirst().getId(), Account.HOLDS, request.amountPaise());
+        ledger.move(LedgerKind.WITHDRAWAL_HOLD, id, account.getId(), Account.HOLDS, request.amountPaise());
         outbox.publish(Topics.WALLET_EVENTS, id,
                 new Event.WithdrawalHeld(id, request.userId(), request.amountPaise()));
     }

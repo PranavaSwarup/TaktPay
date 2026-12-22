@@ -17,6 +17,10 @@ interface OutboxRepository extends JpaRepository<OutboxMessage, Long> {
     boolean tryRelayLock();
 
     @Modifying
+    @Query("update OutboxMessage m set m.sentAt = :now where m.id in :ids")
+    void markSent(List<Long> ids, Instant now);
+
+    @Modifying
     @Query("delete from OutboxMessage m where m.sentAt < :before")
     int deleteSentBefore(Instant before);
 }

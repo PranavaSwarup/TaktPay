@@ -2,16 +2,12 @@ package com.taktpay.wallet.ledger;
 
 import com.taktpay.common.web.ApiException;
 import com.taktpay.wallet.account.Account;
-import com.taktpay.wallet.account.AccountRepository;
-import jakarta.persistence.EntityManager;
-import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,21 +18,17 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Double-entry bookkeeping: money is never created or destroyed, it only goes from one account to
  * another. So each movement writes two entries, minus on one side and plus on the other, and the sum of
  * all entries in the whole system is always zero. If it isn't, something is broken and we can tell.
+ *
+ * <p>This class uses plain SQL instead of JPA. JPA keeps loaded rows in a cache, and an old balance from a
+ * cache is exactly what a ledger must never use. docs/decisions/0002-changing-balances.md has the story.
  */
 @Service
 public class Ledger {
 
-    private final AccountRepository accounts;
-    private final LedgerTransactionRepository transactions;
-    private final LedgerEntryRepository entries;
-    private final EntityManager entityManager;
+    private final JdbcClient jdbc;
 
-    Ledger(AccountRepository accounts, LedgerTransactionRepository transactions, LedgerEntryRepository entries,
-           EntityManager entityManager) {
-        this.accounts = accounts;
-        this.transactions = transactions;
-        this.entries = entries;
-        this.entityManager = entityManager;
+    Ledger(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     /**
@@ -54,40 +46,71 @@ public class Ledger {
             throw new IllegalArgumentException("Cannot move money within one account");
         }
 
-        // Step 1: lock the user accounts, always in the same order.
-        List<UUID> userAccountIds = Stream.of(fromAccountId, toAccountId).filter(id -> !isSystem(id)).toList();
-        Map<UUID, Account> locked = accounts.lockAll(userAccountIds).stream()
-                .collect(Collectors.toMap(Account::getId, Function.identity()));
+        UUID transactionId = UUID.randomUUID();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        jdbc.sql("insert into ledger_transactions (id, kind, reference_id, created_at) values (?, ?, ?, ?)")
+                .params(transactionId, kind.name(), referenceId, now)
+                .update();
 
-        // Step 2: read the balances again, now that nobody else can change them. The caller may have loaded these
-        // accounts before we got the lock, and Hibernate would keep serving that old copy from its cache.
-        // Without this line, two parallel transfers start from the same old balance and money goes missing.
-        locked.values().forEach(entityManager::refresh);
+        // Always change the account with the smaller id first. If A pays B while B pays A, both transactions
+        // then start with the same account, so one waits for the other. In "from, to" order, each would hold
+        // the row that the other needs, and both would wait forever: a deadlock.
+        Long fromBalance;
+        Long toBalance;
+        if (fromAccountId.compareTo(toAccountId) < 0) {
+            fromBalance = changeBalance(fromAccountId, -amountPaise);
+            toBalance = changeBalance(toAccountId, amountPaise);
+        } else {
+            toBalance = changeBalance(toAccountId, amountPaise);
+            fromBalance = changeBalance(fromAccountId, -amountPaise);
+        }
 
-        // Step 3: write both halves.
-        Instant now = Instant.now();
-        UUID transactionId = transactions.save(new LedgerTransaction(kind, referenceId, now)).getId();
-        writeEntry(transactionId, fromAccountId, -amountPaise, locked, now);
-        writeEntry(transactionId, toAccountId, amountPaise, locked, now);
+        jdbc.sql("""
+                insert into ledger_entries (transaction_id, account_id, amount_paise, balance_after_paise, created_at)
+                values (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)
+                """)
+                .params(transactionId, fromAccountId, -amountPaise, fromBalance, now,
+                        transactionId, toAccountId, amountPaise, toBalance, now)
+                .update();
     }
 
-    private void writeEntry(UUID transactionId, UUID accountId, long amountPaise,
-                            Map<UUID, Account> locked, Instant now) {
-        Long balanceAfter = null;
+    /**
+     * Adds the amount (or subtracts it when negative) and returns the new balance.
+     *
+     * <p>The check and the change are one SQL statement. PostgreSQL locks the row for it until the transaction
+     * ends, so two transfers can never both see the same old balance and spend the same rupee.
+     */
+    private Long changeBalance(UUID accountId, long amountPaise) {
         // System accounts take part in almost every movement. If we kept a balance for them, every transfer
         // would queue for that one row. Their balance is the sum of their entries, computed when needed.
-        if (!isSystem(accountId)) {
-            Account account = locked.get(accountId);
-            if (account == null) {
-                throw new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Account not found");
-            }
-            account.apply(amountPaise);
-            balanceAfter = account.getBalancePaise();
+        if (Account.isSystem(accountId)) {
+            return null;
         }
-        entries.save(new LedgerEntry(transactionId, accountId, amountPaise, balanceAfter, now));
+        return jdbc.sql("""
+                update accounts set balance_paise = balance_paise + :amount
+                where id = :id and balance_paise + :amount >= 0
+                returning balance_paise
+                """)
+                .param("amount", amountPaise)
+                .param("id", accountId)
+                .query(Long.class)
+                .optional()
+                .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "INSUFFICIENT_FUNDS",
+                        "Not enough money in the wallet"));
     }
 
-    private static boolean isSystem(UUID accountId) {
-        return accountId.equals(Account.BANK) || accountId.equals(Account.HOLDS);
+    public List<LedgerEntryView> findLatest(UUID accountId, int limit) {
+        return jdbc.sql("""
+                select e.id, t.kind, e.amount_paise, e.balance_after_paise, e.created_at
+                from ledger_entries e join ledger_transactions t on t.id = e.transaction_id
+                where e.account_id = ?
+                order by e.id desc
+                limit ?
+                """)
+                .params(accountId, limit)
+                .query((row, n) -> new LedgerEntryView(row.getLong("id"), LedgerKind.valueOf(row.getString("kind")),
+                        row.getLong("amount_paise"), row.getLong("balance_after_paise"),
+                        row.getObject("created_at", OffsetDateTime.class).toInstant()))
+                .list();
     }
 }

@@ -1,6 +1,6 @@
 package com.taktpay.wallet.account;
 
-import com.taktpay.common.web.ApiException;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -8,7 +8,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
-import org.springframework.http.HttpStatus;
 
 /** A place money can be: a user's wallet, or one of our two system accounts. */
 @Entity
@@ -26,6 +25,8 @@ public class Account {
     private AccountType type;
     private UUID userId;
     private String handle;
+    /** Read only here. {@code Ledger} changes it with SQL, together with the ledger entries. */
+    @Column(updatable = false)
     private long balancePaise;
     private Instant createdAt;
 
@@ -42,15 +43,8 @@ public class Account {
         return account;
     }
 
-    /** Adds the amount, or subtracts it when it is negative. Call only while holding the row lock. */
-    public void apply(long amountPaise) {
-        // addExact throws on overflow instead of silently wrapping around to a negative number.
-        long newBalance = Math.addExact(balancePaise, amountPaise);
-        if (newBalance < 0) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "INSUFFICIENT_FUNDS",
-                    "Not enough money in the wallet");
-        }
-        balancePaise = newBalance;
+    public static boolean isSystem(UUID accountId) {
+        return accountId.equals(BANK) || accountId.equals(HOLDS);
     }
 
     public UUID getId() {

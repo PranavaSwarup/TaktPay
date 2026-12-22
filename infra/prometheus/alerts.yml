@@ -43,3 +43,9 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ $labels.service }} has events that are not reaching Kafka."
+
+      - alert: MessagesParked
+        expr: increase(taktpay_dead_letters_total[10m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} gave up on a message. Fix the cause, then run: make replay-dead-letters"

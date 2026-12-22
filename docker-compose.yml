@@ -16,8 +16,6 @@ x-environment: &environment
   ZIPKIN_URL: http://zipkin:9411/api/v2/spans
   TRACE_SAMPLING: ${TRACE_SAMPLING:-1.0}
   JWKS_URI: http://user-service:8081/.well-known/jwks.json
-  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
-  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
   # Publish latency buckets, so that Prometheus can calculate "95% of requests are faster than X".
   SPRING_APPLICATION_JSON: '{"management.metrics.distribution.percentiles-histogram.http.server.requests": true}'
 

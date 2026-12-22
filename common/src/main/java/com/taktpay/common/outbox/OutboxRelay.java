@@ -42,6 +42,9 @@ public class OutboxRelay {
             return; // another copy of this service is already sending
         }
         List<OutboxMessage> pending = repository.findTop200BySentAtIsNullOrderById();
+        if (pending.isEmpty()) {
+            return;
+        }
         List<CompletableFuture<?>> acks = new ArrayList<>();
         for (OutboxMessage message : pending) {
             traceContext.continueFrom(message.getTraceparent(), () ->
@@ -50,7 +53,8 @@ public class OutboxRelay {
         // Wait until Kafka confirms everything. On failure this throws, the transaction rolls back,
         // the rows stay unsent, and the next run tries again.
         CompletableFuture.allOf(acks.toArray(CompletableFuture[]::new)).get(10, TimeUnit.SECONDS);
-        pending.forEach(OutboxMessage::markSent);
+        // One UPDATE for the whole batch instead of one per message.
+        repository.markSent(pending.stream().map(OutboxMessage::getId).toList(), Instant.now());
     }
 
     @Scheduled(cron = "0 0 3 * * *")
