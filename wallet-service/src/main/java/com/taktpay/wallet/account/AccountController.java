@@ -2,8 +2,8 @@ package com.taktpay.wallet.account;
 
 import com.taktpay.common.security.CurrentUser;
 import com.taktpay.common.web.ApiException;
-import com.taktpay.wallet.ledger.Ledger;
 import com.taktpay.wallet.ledger.LedgerEntryView;
+import com.taktpay.wallet.shard.WalletShards;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -21,23 +21,23 @@ class AccountController {
     record WalletResponse(UUID accountId, String handle, long balancePaise) {}
 
     private final AccountRepository accounts;
-    private final Ledger ledger;
+    private final WalletShards shards;
 
-    AccountController(AccountRepository accounts, Ledger ledger) {
+    AccountController(AccountRepository accounts, WalletShards shards) {
         this.accounts = accounts;
-        this.ledger = ledger;
+        this.shards = shards;
     }
 
     @GetMapping
     WalletResponse myWallet(@AuthenticationPrincipal Jwt jwt) {
         Account account = myAccount(jwt);
-        return new WalletResponse(account.getId(), account.getHandle(), account.getBalancePaise());
+        return new WalletResponse(account.getId(), account.getHandle(), shards.totalBalance(account));
     }
 
     @GetMapping("/entries")
     List<LedgerEntryView> myEntries(@AuthenticationPrincipal Jwt jwt,
                                     @RequestParam(defaultValue = "20") int limit) {
-        return ledger.findLatest(myAccount(jwt).getId(), Math.clamp(limit, 1, 100));
+        return shards.findLatestEntries(myAccount(jwt), Math.clamp(limit, 1, 100));
     }
 
     private Account myAccount(Jwt jwt) {

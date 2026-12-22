@@ -42,7 +42,7 @@ public class ReconciliationService {
                 from accounts a
                 left join (select account_id, sum(amount_paise) as total from ledger_entries group by account_id) e
                        on e.account_id = a.id
-                where a.type = 'USER' and a.balance_paise <> coalesce(e.total, 0)
+                where a.type in ('USER', 'SHARD') and a.balance_paise <> coalesce(e.total, 0)
                 """);
 
         long held = jdbc.sql("select coalesce(sum(amount_paise), 0) from ledger_entries where account_id = ?")

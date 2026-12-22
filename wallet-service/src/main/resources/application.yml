@@ -15,3 +15,4 @@ taktpay:
   # If fraud-service hasn't answered after this long, the money goes back to the sender.
   review-timeout: PT10M
   reconciliation-interval-ms: 30000
+  shard-sweep-every: 15s

@@ -9,5 +9,6 @@ public enum LedgerKind {
     TRANSFER_REFUND,     // holds back to sender, rejected
     WITHDRAWAL_HOLD,     // user to holds, while the bank pays out
     WITHDRAWAL_CAPTURE,  // holds to bank, paid out
-    WITHDRAWAL_REFUND    // holds back to user, payout failed
+    WITHDRAWAL_REFUND,   // holds back to user, payout failed
+    SHARD_SWEEP          // shard to its main wallet, see WalletShards
 }

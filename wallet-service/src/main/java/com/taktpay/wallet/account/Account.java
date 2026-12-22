@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A place money can be: a user's wallet, or one of our two system accounts. */
+/** A place money can be: a user's wallet, a shard of a busy wallet, or one of our two system accounts. */
 @Entity
 @Table(name = "accounts")
 public class Account {
@@ -28,6 +28,9 @@ public class Account {
     /** Read only here. {@code Ledger} changes it with SQL, together with the ledger entries. */
     @Column(updatable = false)
     private long balancePaise;
+    /** 0 for a normal wallet. {@code WalletShards} explains the others. */
+    @Column(updatable = false)
+    private int shardCount;
     private Instant createdAt;
 
     protected Account() {
@@ -59,7 +62,12 @@ public class Account {
         return handle;
     }
 
+    /** Without the money in shards. For what the user owns, ask {@code WalletShards.totalBalance}. */
     public long getBalancePaise() {
         return balancePaise;
+    }
+
+    public int getShardCount() {
+        return shardCount;
     }
 }

@@ -7,6 +7,7 @@ import com.taktpay.wallet.account.Account;
 import com.taktpay.wallet.account.AccountRepository;
 import com.taktpay.wallet.ledger.Ledger;
 import com.taktpay.wallet.ledger.LedgerKind;
+import com.taktpay.wallet.shard.WalletShards;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -24,17 +25,21 @@ public class WithdrawalService {
     private final WithdrawalHoldRepository holds;
     private final Ledger ledger;
     private final Outbox outbox;
+    private final WalletShards shards;
 
-    WithdrawalService(AccountRepository accounts, WithdrawalHoldRepository holds, Ledger ledger, Outbox outbox) {
+    WithdrawalService(AccountRepository accounts, WithdrawalHoldRepository holds, Ledger ledger, Outbox outbox,
+                      WalletShards shards) {
         this.accounts = accounts;
         this.holds = holds;
         this.ledger = ledger;
         this.outbox = outbox;
+        this.shards = shards;
     }
 
     /** Saga step 1. */
     public void hold(Event.WithdrawalRequested request) {
         UUID id = request.withdrawalId();
+        shards.sweepWalletOf(request.userId()); // does nothing for a normal wallet
         // Lock first and check after, so the balance can't change between the check and the movement.
         Account account = accounts.lockByUserId(request.userId()).orElse(null);
         if (account == null || account.getBalancePaise() < request.amountPaise()) {

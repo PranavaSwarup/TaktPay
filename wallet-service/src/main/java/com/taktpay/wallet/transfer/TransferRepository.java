@@ -13,7 +13,18 @@ interface TransferRepository extends JpaRepository<Transfer, UUID> {
 
     Optional<Transfer> findBySenderIdAndIdempotencyKey(UUID senderId, String idempotencyKey);
 
-    @Query("select t from Transfer t where t.senderId = :userId or t.receiverId = :userId order by t.createdAt desc limit :limit")
+    /**
+     * Two questions instead of one "sender = me or receiver = me". Each question has an index that already holds
+     * the newest first, so PostgreSQL stops after a few rows. For the "or" it had to read and sort all transfers of
+     * a busy shop. docs/BENCHMARKS.md has both plans.
+     */
+    @Query(nativeQuery = true, value = """
+            select * from (
+                (select * from transfers where sender_id = :userId order by created_at desc limit :limit)
+                union all
+                (select * from transfers where receiver_id = :userId order by created_at desc limit :limit)
+            ) latest
+            order by created_at desc limit :limit""")
     List<Transfer> findLatest(UUID userId, int limit);
 
     /** Locked, because a fraud decision and the timeout job could try to finish the same transfer. */

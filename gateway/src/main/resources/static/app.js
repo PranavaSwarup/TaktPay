@@ -187,6 +187,12 @@ async function pollProgress() {
 
 // ---------------------------------------------------------------- refreshing the page
 
+/** Entries of a wallet that is split into shards have no balance. */
+function entryDetails(entry) {
+  const time = formatTime(entry.createdAt);
+  return entry.balanceAfterPaise === null ? time : `${time} · balance ${formatPaise(entry.balanceAfterPaise)}`;
+}
+
 /** Each section loads on its own, so one service being down doesn't blank the others. */
 async function refreshAll() {
   if (!me) return;
@@ -194,7 +200,7 @@ async function refreshAll() {
     api('GET', '/api/wallet').then((wallet) => { $('balance').textContent = formatPaise(wallet.balancePaise); }),
     api('GET', '/api/transfers?limit=20').then(showTransfers),
     api('GET', '/api/wallet/entries?limit=20').then((entries) => showList('entries', entries, (e) =>
-      row(words(e.kind), `${formatTime(e.createdAt)} · balance ${formatPaise(e.balanceAfterPaise)}`,
+      row(words(e.kind), entryDetails(e),
         formatPaise(e.amountPaise), e.amountPaise > 0 ? 'in' : ''), 'No entries yet')),
     api('GET', '/api/notifications?limit=20').then((list) => showList('notifications', list, (n) =>
       row(n.title, `${n.body} · ${formatTime(n.createdAt)}`), 'No notifications yet')),
