@@ -31,7 +31,10 @@ export const options = {
 };
 
 function request(token, idempotencyKey) {
-  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   if (idempotencyKey) {
     headers['Idempotency-Key'] = idempotencyKey;
   }
@@ -47,7 +50,7 @@ export function setup() {
   for (let i = 0; i < PEOPLE; i++) {
     const handle = `load_${run}_${i}`;
     const body = JSON.stringify({ handle, fullName: `Load Test ${i}`, password: 'load-test-password' });
-    const response = http.post(`${USERS}/api/auth/register`, body, request(''));
+    const response = http.post(`${USERS}/api/auth/register`, body, request(null));
     if (response.status !== 201) {
       fail(`register failed: ${response.status} ${response.body}`);
     }
@@ -85,7 +88,7 @@ export default function ({ run, people }) {
   if (__VU % 10 === 0) {
     const retry = http.post(`${WALLET}/api/transfers`, body, params);
     check(retry, {
-      'retry returns the first transfer': (r) => r.json('id') !== undefined && r.json('id') === response.json('id'),
+      'retry returns the first transfer': (r) => r.status === 201 && response.status === 201 && r.json('id') === response.json('id'),
     });
   }
 }

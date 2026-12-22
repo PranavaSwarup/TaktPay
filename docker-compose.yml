@@ -49,6 +49,7 @@ services:
 
   wallet-service:
     <<: *service
+    mem_limit: 768m # the busiest service; with 448 MB, 1,000 transfers at once made it run out of memory
     image: taktpay/wallet-service:local
     build:
       context: .

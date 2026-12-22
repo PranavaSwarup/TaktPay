@@ -36,6 +36,10 @@ spring:
 
 server:
   shutdown: graceful
+  tomcat:
+    # Every request needs one of the 10 database connections, so more threads would only wait and use memory.
+    # Extra requests queue in the network layer, which is cheap.
+    threads.max: 50
 
 management:
   endpoints:
