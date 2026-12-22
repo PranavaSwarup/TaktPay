@@ -23,9 +23,12 @@ taktpay:
     url: ${BANK_URL:http://localhost:8090}
     webhook-url: ${BANK_WEBHOOK_URL:http://localhost:8083/api/webhooks/bank}
     webhook-secret: ${BANK_WEBHOOK_SECRET:local-dev-secret}
+    circuit-open-for: 15s # how long we leave a failing bank alone before trying again
   recovery:
     stuck-after: 30s
     check-every: 10s
+  settlement:
+    check-at: "0 0 1 * * *" # 01:00 every day, an hour after the bank writes its file
 
 # common.yml reads this. An environment variable with the same name wins.
 DB_NAME: payments

@@ -2,6 +2,7 @@ package com.taktpay.payment.bank;
 
 import com.taktpay.payment.topup.TopUpStarted;
 import com.taktpay.payment.withdrawal.PayoutNeeded;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +46,7 @@ class BankCaller {
     private void callBank(UUID reference, Runnable call) {
         try {
             call.run();
-        } catch (RestClientException e) {
+        } catch (RestClientException | CallNotPermittedException e) {
             log.warn("Bank call for {} failed, the recovery job will retry it: {}", reference, e.getMessage());
         }
     }

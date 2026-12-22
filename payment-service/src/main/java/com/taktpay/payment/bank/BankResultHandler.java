@@ -4,9 +4,9 @@ import com.taktpay.payment.topup.TopUpService;
 import com.taktpay.payment.withdrawal.WithdrawalService;
 import org.springframework.stereotype.Component;
 
-/** One place for bank results, whether a webhook brought them or the recovery job asked for them. */
+/** One place for bank results, whether a webhook brought them or one of our own jobs asked for them. */
 @Component
-class BankResultHandler {
+public class BankResultHandler {
 
     private final TopUpService topUps;
     private final WithdrawalService withdrawals;
@@ -16,7 +16,7 @@ class BankResultHandler {
         this.withdrawals = withdrawals;
     }
 
-    void handle(BankOperation operation) {
+    public void handle(BankOperation operation) {
         if (operation.status() == BankOperation.Status.PENDING) {
             return; // nothing decided yet
         }

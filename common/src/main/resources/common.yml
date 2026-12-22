@@ -45,7 +45,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,prometheus,deadletters
+        include: health,prometheus,deadletters,settlement,shards # each service has some of these
   endpoint:
     health:
       probes:

@@ -37,10 +37,8 @@ import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -49,8 +47,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.client.ResourceAccessException;
-import org.testcontainers.kafka.KafkaContainer;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Runs the real service with a real database and Kafka. Only the bank and the wallet are played by the test. */
@@ -59,24 +55,8 @@ import tools.jackson.databind.json.JsonMapper;
     "taktpay.recovery.check-every=1h"  // ...but the tests decide when the job runs
 })
 @AutoConfigureMockMvc
+@Import(PaymentTestContainers.class)
 class PaymentFlowTest {
-
-    /** As beans, the containers stop only after the service has shut down cleanly. */
-    @TestConfiguration
-    static class Containers {
-
-        @Bean
-        @ServiceConnection
-        PostgreSQLContainer postgres() {
-            return new PostgreSQLContainer("postgres:17-alpine");
-        }
-
-        @Bean
-        @ServiceConnection
-        KafkaContainer kafka() {
-            return new KafkaContainer("apache/kafka:3.9.1");
-        }
-    }
 
     @Autowired MockMvc mvc;
     @Autowired JsonMapper json;
@@ -212,6 +192,15 @@ class PaymentFlowTest {
         recoveryJob.recoverStuckPayments();
 
         verify(bank, timeout(1000).times(2)).createPayout(id, 12_300);
+        assertThat(statusOf("/api/withdrawals", id)).isEqualTo("PAYOUT_PENDING");
+    }
+
+    @Test
+    void recoveryWaitsWhileTheCircuitBreakerIsOpen() throws Exception {
+        UUID id = heldWithdrawal(10_000);
+        when(bank.isCircuitOpen()).thenReturn(true);
+        recoveryJob.recoverStuckPayments();
+        verify(bank, never()).find(id);
         assertThat(statusOf("/api/withdrawals", id)).isEqualTo("PAYOUT_PENDING");
     }
 

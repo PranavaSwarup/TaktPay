@@ -38,6 +38,9 @@ public class RecoveryJob {
 
     @Scheduled(fixedDelayString = "${taktpay.recovery.check-every}")
     public void recoverStuckPayments() {
+        if (bank.isCircuitOpen()) {
+            return; // the payments stay in the database, so waiting loses nothing
+        }
         Instant cutoff = Instant.now().minus(stuckAfter);
         topUps.findWaitingSince(cutoff).forEach(topUp ->
                 recover(topUp.getId(), () -> bank.createCharge(topUp.getId(), topUp.getAmountPaise())));

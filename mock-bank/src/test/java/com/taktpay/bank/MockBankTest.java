@@ -1,10 +1,12 @@
 package com.taktpay.bank;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.sun.net.httpserver.HttpServer;
 import com.taktpay.bank.OperationController.CreateRequest;
 import java.net.InetSocketAddress;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -21,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 class MockBankTest {
 
     @Autowired OperationService service;
+    @Autowired SettlementService settlements;
     @Autowired JsonMapper json;
 
     private final BlockingQueue<JsonNode> received = new LinkedBlockingQueue<>();
@@ -68,5 +71,25 @@ class MockBankTest {
 
         assertThat(received.poll(10, TimeUnit.SECONDS).get("status").asString()).isEqualTo("FAILED");
         assertThat(received.poll(500, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    void theFileListsTheMoneyThatMovedAndLateOperationsComeInTheNextOne() {
+        String url = "http://localhost:1/nobody-listens";
+        Operation normal = service.create(Operation.Kind.CHARGE, new CreateRequest("n", 5_000, url));
+        Operation declined = service.create(Operation.Kind.CHARGE, new CreateRequest("d", 5_099, url));
+        Operation reversed = service.create(Operation.Kind.PAYOUT, new CreateRequest("r", 5_097, url));
+        Operation wrong = service.create(Operation.Kind.CHARGE, new CreateRequest("w", 5_096, url));
+        Operation late = service.create(Operation.Kind.CHARGE, new CreateRequest("l", 5_095, url));
+        await().until(() -> List.of("n", "d", "r", "w", "l").stream()
+                .allMatch(reference -> service.find(reference).orElseThrow().status() != Operation.Status.PENDING));
+
+        assertThat(settlements.file(settlements.closeDay().id()).orElseThrow())
+                .contains(normal.id() + ",n,CHARGE,5000,SETTLED")
+                .contains(reversed.id() + ",r,PAYOUT,5097,REVERSED")
+                .contains(wrong.id() + ",w,CHARGE,4996,SETTLED")
+                .doesNotContain(declined.id().toString(), late.id().toString());
+        assertThat(settlements.file(settlements.closeDay().id()).orElseThrow())
+                .isEqualTo(SettlementService.HEADER + "\n" + late.id() + ",l,CHARGE,5095,SETTLED\n");
     }
 }
