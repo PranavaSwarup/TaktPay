@@ -1,8 +1,8 @@
 .DEFAULT_GOAL := help
-.PHONY: help build test up infra down reset logs loadtest failure-demo smoke-test throughput replay-dead-letters evals
+.PHONY: help build test up infra down reset logs loadtest failure-demo smoke-test throughput replay-dead-letters evals explain benchmarks bank-reconciliation failure-bank failure-kafka
 
 help: ## Show this list
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 20
 
 build: ## Compile every service into a jar
 	mvn -q -B package -DskipTests
@@ -36,6 +36,21 @@ smoke-test: ## Try every feature of the running system
 
 throughput: ## Measure how many transfers per second the system sustains
 	docker run --rm --network taktpay_default -v $(CURDIR)/loadtest:/loadtest:ro grafana/k6:2.4.0 run /loadtest/throughput.js
+
+explain: ## Show how PostgreSQL finds the rows for our busiest queries
+	./scripts/explain.sh
+
+benchmarks: ## Compare settings of wallet-service. Takes about 45 minutes
+	./scripts/benchmarks.sh
+
+bank-reconciliation: ## Plant one problem of each kind in the bank file and let TaktPay find them
+	./scripts/bank-reconciliation.sh
+
+failure-bank: ## Break the connection to the bank during withdrawals
+	./scripts/failure-bank.sh
+
+failure-kafka: ## Kill Kafka during transfers and check that no event is lost
+	./scripts/failure-kafka.sh
 
 replay-dead-letters: ## Send the messages that failed again, after fixing the cause
 	docker compose exec wallet-service wget -qO- --header 'Content-Type: application/json' --post-data '{}' http://localhost:8082/actuator/deadletters && echo

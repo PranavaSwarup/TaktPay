@@ -57,6 +57,9 @@ services:
       SERVER_PORT: 8082
       DB_NAME: wallet
       REVIEW_THRESHOLD_PAISE: ${REVIEW_THRESHOLD_PAISE:-1000000}
+      # Changed by scripts/benchmarks.sh. docs/BENCHMARKS.md explains why these are the defaults.
+      DB_POOL_SIZE: ${WALLET_DB_POOL_SIZE:-10}
+      SPRING_THREADS_VIRTUAL_ENABLED: ${WALLET_VIRTUAL_THREADS:-false}
     depends_on: *needs-db
 
   payment-service:

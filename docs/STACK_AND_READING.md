@@ -18,11 +18,13 @@ ask. **Optional** means one sentence about it is enough.
 | Gemini API | Answers questions about spending, using function calling | `GeminiEngine.java`, `AmountCheck.java` | Essential |
 | JPA / Hibernate | Turns rows into Java objects, everywhere except the ledger | any `...Repository.java` | Essential |
 | Spring Cloud Gateway | The one entrance: routes, checks tokens, limits rates | `gateway/.../application.yml` | Essential |
+| Resilience4j | The circuit breaker on calls to the bank | `CircuitBreakerConfiguration.java` | Essential |
 | Flyway | Creates and upgrades the tables, in numbered steps | `db/migration/V*.sql` | Optional |
 | Prometheus and Grafana | Collect numbers every few seconds, and draw them | `infra/prometheus`, `infra/grafana` | Optional |
 | Zipkin | Shows one payment's path through all services | `TraceContext.java` | Optional |
 | Testcontainers | Gives the tests a real PostgreSQL and Kafka | any `*Test.java` | Optional |
-| k6 | Sends 1,000 transfers at once | `loadtest/` | Optional |
+| k6 | Sends many transfers at once and measures the time | `loadtest/` | Optional |
+| Toxiproxy | Breaks the connection to the bank on purpose | `scripts/failure-bank.sh` | Optional |
 | Terraform and AWS | Describe the server as code. Not deployed yet | `infra/terraform`, `docs/DEPLOY.md` | Optional until the deploy |
 | Caddy | HTTPS on the server | `infra/caddy` | Optional |
 
@@ -90,6 +92,54 @@ http://localhost:9411 (Zipkin) and find your payment.
 - Read: `Dockerfile`, `docker-compose.yml`, `ci.yml`, [DEPLOY.md](DEPLOY.md).
 - Run `make failure-demo` and `make loadtest`, and explain what you see.
 - Questions: What happens between `git push` and the new version running? How do you go back?
+
+## Part two: the advanced features
+
+Start these when steps 1 to 10 are done. They build on the ledger (step 4) and the withdrawal saga (step 6). The
+hours are a guess, and include answering the questions out loud.
+
+### 11. The circuit breaker (about 2 hours)
+- Read the code, in this order: `CircuitBreakerConfiguration` (the picture and seven settings), `BankClient`,
+  `BankCaller`, the first lines of `RecoveryJob`, then `BankCircuitBreakerTest`.
+- Read about it: [Circuit breaker](https://martinfowler.com/bliki/CircuitBreaker.html), and Resilience4j's
+  [CircuitBreaker page](https://resilience4j.readme.io/docs/circuitbreaker).
+- Questions: What does the user see while it is open? Where is their payment meanwhile? Why does a 404 not count as
+  a failure? Why is there a breaker for the bank and none for fraud-service?
+
+### 12. The two failure tests (about 2 hours)
+- Run `make failure-bank` and `make failure-kafka`, and read the scripts next to the output.
+- Read the code again: `BankCaller`, `RecoveryJob`, `OutboxRelay`.
+- Questions: The bank got our request, but its answer was lost. Why is sending a new payout dangerous, and why is
+  ours safe? Kafka is down: why do payments still work? How could an event be sent twice, and why does Bob still get one
+  notification?
+
+### 13. Bank reconciliation (about 7 hours)
+- Run `make bank-reconciliation` first.
+- Read, in this order: `Mishap` and `SettlementService` in mock-bank (how the file is made), `V3__settlement.sql` in
+  payment-service, then `SettlementLine`, `Difference`, `SettlementService`, and `SettlementRepository` last. Then
+  `SettlementTest`, which has one test for each kind of difference.
+- Read: "Bank reconciliation" in [ARCHITECTURE.md](ARCHITECTURE.md).
+- Questions: The audit is green. How can we still have lost money? Which differences do we repair by ourselves, and
+  what is the rule? Why wait for a second file before worrying? What happens if we crash halfway through a file?
+
+### 14. Splitting a busy wallet (about 7 hours, after you rewrote `Ledger.move`)
+- Read, in this order: `V3__shards.sql`, `WalletShards` (slowly), `ShardSweepJob`, the parts of `TransferService`
+  and `WithdrawalService` that use `shards`, then `WalletShardsTest`.
+- Read: section 7 of [BENCHMARKS.md](BENCHMARKS.md), to see what it gains and when it gains nothing.
+- Questions: Why do 500 payments to one shop queue, even with more servers? Why can a sweep and a payment never
+  deadlock? The shop has ₹10,000, all of it in shards, and spends ₹6,000. What happens, step by step? Why isn't every
+  wallet split?
+
+### 15. The performance study (about 5 hours)
+- Read [BENCHMARKS.md](BENCHMARKS.md) sections 5 to 8, then `scripts/benchmarks.sh` and `loadtest/throughput.js`.
+- Run `make explain`, and find the difference between plans 5a and 5b.
+- Run `./scripts/benchmarks.sh "normal pool-40" 1` on your laptop and compare with our numbers.
+- Read about it: [About pool sizing](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing).
+- Questions: Why don't more database connections make it faster? What was the real limit, and how do you know? What
+  did you try that didn't help?
+
+There are no decision records for steps 11 to 15 yet. Writing them is the best test of whether you understood: what was
+the problem, what did we choose, what else was possible, what does it cost?
 
 ## Not in this project, on purpose
 

@@ -49,6 +49,9 @@ services:
       # Caddy is in front, so read the visitor's real IP address from the header Caddy adds. Without this,
       # all logged-out visitors would share one rate limit.
       SERVER_FORWARD_HEADERS_STRATEGY: native
+      # Trace 1 in 10 requests. Tracing all of them costs about a fifth of the speed, see docs/BENCHMARKS.md. The
+      # gateway decides for each request, and the services behind it follow.
+      TRACE_SAMPLING: ${TRACE_SAMPLING:-0.1}
 
   mock-bank:
     image: ${IMAGE_PREFIX:-ghcr.io/pranavaswarup/taktpay}-mock-bank:${TAG:?}

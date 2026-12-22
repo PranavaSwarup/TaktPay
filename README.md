@@ -18,6 +18,9 @@ make up             # build and start everything, then open http://localhost:808
 make smoke-test     # try every feature
 make loadtest       # 1,000 transfers at the same moment
 make failure-demo   # kill the wallet service in the middle of payments
+make failure-bank   # break the connection to the bank during withdrawals
+make failure-kafka  # kill Kafka during payments
+make bank-reconciliation  # find what differs from the bank's file
 ```
 
 An amount ending in 99 paise, such as ₹100.99, always fails at the pretend bank. That is how you see a refund.
@@ -47,6 +50,10 @@ flowchart LR
 | Kafka delivers an event twice | Inbox table: each event id takes effect once |
 | The bank fails after the money was set aside | Saga with compensation: the money goes back |
 | A webhook never arrives, or arrives twice | A recovery job asks the bank; repeated webhooks do nothing |
+| The bank is slow or down | A circuit breaker stops calling it for a while; payments wait and continue later |
+| The bank's records differ from ours | A daily reconciliation with the bank's file: repairs what is safe, asks a person about the rest |
+| 500 people pay one shop at once | Its wallet can be split into shards, so payments don't queue for one row |
+| Kafka is down | Payments go on; events wait in the outbox |
 | A message can't be handled | Dead-letter topic, an alert, and `make replay-dead-letters` |
 | A bug changes a balance anyway | An audit recomputes every balance from the ledger and raises an alert |
 | The AI makes up an amount | Amounts that aren't in the data are caught, and the answer is thrown away |
@@ -58,7 +65,11 @@ Grafana, Zipkin, Terraform (AWS), Gemini.
 
 - 1,000 simultaneous transfers: all succeed, and the total stays exact.
 - wallet-service killed during 100 payments: all complete after the restart, and nobody pays twice.
-- About 30% more transfers per second after redesigning how the ledger changes balances.
+- The bank connection broken during 20 withdrawals: all end the same way on both sides. Kafka killed during 100
+  payments: none fails, and every event arrives exactly once afterwards.
+- About 30% more transfers per second after redesigning how the ledger changes balances, and 28% more from tracing 1
+  request in 10. More database connections and virtual threads did not help, and we show why.
+- One shop paid by everyone: 2.8 times the speed with 16 shards when commits are slow (simulated), little gain when they are fast.
 
 [BENCHMARKS.md](docs/BENCHMARKS.md) has every number, its command and its limits.
 
