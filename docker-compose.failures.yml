@@ -1,0 +1,14 @@
+# Used by scripts/failure-bank.sh. It puts Toxiproxy between payment-service and the bank. Toxiproxy passes
+# everything on, until we tell it to break the connection.
+services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    mem_limit: 64m
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes:
+      - ./infra/toxiproxy:/config:ro
+    ports: ["127.0.0.1:8474:8474"] # its remote control
+
+  payment-service:
+    environment:
+      BANK_URL: http://toxiproxy:8666 # instead of http://mock-bank:8090

@@ -7,7 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-API=${API:-http://localhost:8080}
+source scripts/common.sh
+
 PAYMENTS=100
 AMOUNT=1000        # paise
 TOP_UP=1000000     # paise
@@ -15,36 +16,6 @@ WITHDRAWAL=50000   # paise
 RUN=$(date +%s)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-
-command -v jq >/dev/null || { echo "Please install jq first: sudo apt install jq"; exit 1; }
-
-# call METHOD PATH TOKEN [BODY] [IDEMPOTENCY_KEY]. Prints the response body, fails on an HTTP error.
-call() {
-  local args=(-sS --fail --max-time 10 -X "$1" "$API$2" -H "Content-Type: application/json")
-  [ -n "$3" ] && args+=(-H "Authorization: Bearer $3")
-  [ -n "${4:-}" ] && args+=(-d "$4")
-  [ -n "${5:-}" ] && args+=(-H "Idempotency-Key: $5")
-  curl "${args[@]}"
-}
-
-register() {
-  call POST /api/auth/register "" \
-    "{\"handle\":\"$1\",\"fullName\":\"$2\",\"password\":\"demo-password-1\"}" | jq -r .accessToken
-}
-
-balance() { call GET /api/wallet "$1" 2>/dev/null | jq -r .balancePaise; }
-
-rupees() { echo "₹$(($1 / 100))"; }
-
-# wait_for DESCRIPTION COMMAND... : repeats the command until it succeeds, for at most 2 minutes.
-wait_for() {
-  local what=$1; shift
-  for _ in $(seq 120); do
-    if "$@"; then return 0; fi
-    sleep 1
-  done
-  echo "Gave up waiting for: $what"; exit 1
-}
 
 # Sends payment number $1 until it gets an answer. The key never changes, so repeating is safe.
 pay() {

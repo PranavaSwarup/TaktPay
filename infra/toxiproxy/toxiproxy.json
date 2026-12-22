@@ -1,0 +1,1 @@
+[{ "name": "bank", "listen": "0.0.0.0:8666", "upstream": "mock-bank:8090", "enabled": true }]

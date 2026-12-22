@@ -10,6 +10,12 @@ groups:
         annotations:
           summary: The ledger and the balances disagree. Stop payouts and investigate.
 
+      - alert: BankDisagrees
+        expr: taktpay_settlement_needs_review > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} payments differ from the bank's file. See /actuator/settlement on payment-service."
+
   - name: services
     rules:
       - alert: ServiceDown
@@ -18,6 +24,13 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "{{ $labels.service }} has been unreachable for a minute."
+
+      - alert: BankUnreachable
+        expr: resilience4j_circuitbreaker_state{name="bank", state="open"} == 1
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: The circuit breaker to the bank stays open. Top-ups and withdrawals wait until the bank is back.
 
       - alert: ManyServerErrors
         expr: >

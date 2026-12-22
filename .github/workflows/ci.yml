@@ -30,6 +30,7 @@ jobs:
       - name: Check the Compose files
         run: |
           docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.failures.yml config --quiet
           docker compose --env-file /dev/null -f docker-compose.yml -f docker-compose.prod.yml config --quiet
         env:
           TAG: check
